@@ -1,186 +1,118 @@
-# Network File Sharing System with TLS Encryption (C++)
+# Secure TLS File-Share Server (C++17)
 
-A secure, multi-client file sharing system implemented in C++ using TCP sockets and OpenSSL (TLS).  
-Supports secure login, file upload/download, directory management, multi-client access, and audit logs — a minimal encrypted file server (FTP-like).
+A lightweight, TLS-enabled file transfer system — a small encrypted FTP-like server and client written in modern C++ (POSIX/WinSock + OpenSSL). Supports authenticated clients, concurrent sessions, secure file operations, and server-side auditing.
 
----
+## Highlights / Capabilities
+- TLS encryption (OpenSSL)
+- Login + roles (users.txt)
+- Multi-user, concurrent sessions (per-client threads)
+- File operations: list, upload, download, mkdir, delete
+- Audit logging: logs/server.log
+- Cross-platform: Linux / WSL / Windows (MSYS2 MinGW64)
 
-## Features
-
-- TLS encrypted communication (OpenSSL)
-- Username/password authentication (users.txt)
-- File operations: LIST, GET, PUT, MKDIR, RM
-- Per-action audit logging (logs/server.log)
-- Multi-threaded server (concurrent client handling)
-- Custom text command protocol over TLS
-- Cross-platform: Linux and Windows (MinGW/MSYS2)
-- C++17, std::filesystem, std::thread
-
----
-
-## Project Structure
-
+## Repository layout
+```
 project/
-- server.cpp      — TLS secured server
-- client.cpp      — TLS secured client
-- server.crt          — Server certificate (example)
-- server.key          — Server private key (example)
-- users.txt           — Credentials file (username:password:role)
-- server_files/       — Server storage directory
-- downloads/          — Client downloads folder
-- logs/               — Server logs (logs/server.log)
-
----
-
-## Prerequisites
-
-Linux (Debian/Ubuntu/WSL)
-- build-essential, pkg-config, libssl-dev
-
-Fedora / RHEL / CentOS
-- openssl-devel, gcc-c++
-
-Windows (MSYS2 / MinGW64)
-- mingw-w64 toolchain, mingw-w64-openssl
-
----
-
-## Install / Setup
-
-Ubuntu / Debian / WSL:
-```bash
-sudo apt update
-sudo apt install -y build-essential pkg-config libssl-dev
+ ├─ server.cpp        // TLS server
+ ├─ client.cpp        // TLS client
+ ├─ server.crt, server.key   // sample test certs
+ ├─ server_files/     // files stored on server
+ ├─ downloads/        // where client downloads go
+ ├─ users.txt         // username:password:role
+ └─ logs/server.log   // audit entries
 ```
 
-Fedora / RHEL:
+## Requirements
+
+### Linux / WSL (Debian/Ubuntu)
 ```bash
-sudo dnf install -y openssl-devel gcc-c++ pkgconf
+sudo apt install build-essential pkg-config libssl-dev
 ```
 
-MSYS2 / MinGW64 (Windows):
+### Fedora / RHEL / CentOS
+```bash
+sudo dnf install openssl-devel gcc-c++ pkgconf
+```
+
+### Windows (MSYS2 MinGW64)
 ```bash
 pacman -S mingw-w64-x86_64-toolchain mingw-w64-x86_64-openssl
 ```
 
-Generate a self-signed TLS certificate (for testing):
+## Development certificate (for testing only)
+Generate a self-signed cert:
 ```bash
 openssl req -x509 -nodes -newkey rsa:2048 \
   -keyout server.key -out server.crt -days 365 \
   -subj "/CN=localhost"
 ```
-Copy `server.crt` to the client folder so the client can validate the server certificate (or disable validation only for testing).
+Client must have `server.crt` to validate the server.
 
----
+## Building
 
-## Build
-
-Linux / WSL:
+### Linux / WSL
 ```bash
 g++ -std=c++17 server.cpp -o server -lssl -lcrypto -lpthread
 g++ -std=c++17 client.cpp -o client -lssl -lcrypto
 ```
 
-Windows (MSYS2 / MinGW64):
+### Windows (MSYS2 MinGW64)
 ```bash
 g++ -std=c++17 server.cpp -o server.exe -lssl -lcrypto -lws2_32 -lpthread
 g++ -std=c++17 client.cpp -o client.exe -lssl -lcrypto -lws2_32
 ```
 
-Run:
+## Run
 ```bash
-# Start server
-./server
-
-# Start client (in separate terminal)
-./client
+./server         # or server.exe on Windows
+./client         # or client.exe on Windows
 ```
 
----
+## Client commands
+- LIST — list contents of server root
+- GET <remote> — download a file (saved to downloads/)
+- PUT <local> [remote] — upload a file to server
+- MKDIR <dir> — create folder on server
+- RM <path> — delete file or directory on server
+- EXIT — end session
 
-## Usage (Client Commands)
-
-After connecting and authenticating, the client supports:
-
-- LIST — List files and directories in the server storage root
-- GET <remote_path> — Download file from server to client `downloads/`
-- PUT <local_path> [remote_path] — Upload local file to server
-- MKDIR <remote_dir> — Create directory on server
-- RM <remote_path> — Delete file or directory on server
-- EXIT — Close connection
-
-Example session:
+Examples:
 ```
 LIST
-GET server_files/example.txt
-PUT downloads/newfile.txt server_files/newfile.txt
-MKDIR server_files/new_folder
-RM server_files/oldfile.txt
+PUT samples/file.cpp server_files/code.cpp
+GET server_files/logo.png
 EXIT
 ```
 
----
-
-## Authentication
-
-Credentials are stored in `users.txt` in the format:
+## User authentication
+`users.txt` format:
 ```
 username:password:role
 ```
 Example:
 ```
-admin:1234:admin
-user:pass:user
+admin:admin123:admin
+test:abcd:user
 ```
 
-Modify or extend `users.txt` to add users.
+## Logging
+All actions are appended to `logs/server.log` with IP / time / user / action.
 
----
+## Security notes
+- TLS provides confidentiality and integrity.
+- For production:
+  - Use CA-signed certificates.
+  - Restrict permissions on private key files.
+  - Hash and salt passwords (bcrypt/argon2) instead of plain text.
+  - Validate user-provided paths to prevent directory traversal.
+  - Consider rate limiting and stronger auth.
 
-## Logging & Auditing
-
-All client actions are logged to `logs/server.log` with timestamps and client identifiers. Inspect this file for activity auditing and debugging.
-
----
-
-## Security Notes
-
-- TLS handshake ensures confidentiality and integrity of traffic.
-- For production use:
-  - Use certificates signed by a trusted CA.
-  - Protect private keys and use proper file permissions.
-  - Consider storing users in a database (SQLite) and hashing passwords (bcrypt/argon2).
-  - Implement strong input validation and path traversal protection.
-
----
-
-## Testing Checklist
-
-- [x] Connect multiple clients
-- [x] Login authentication
-- [x] Upload / download files
-- [x] View server logs
-- [x] TLS encrypted channel
-
----
-
-## Future Enhancements
-
-- GUI client (Qt / Python)
-- Resume broken downloads
-- SQLite or other DB for users
-- Per-file encryption (AES-256)
-- JWT authentication
-- Cloud deployment (AWS/GCP)
-
----
+## Roadmap / Next steps
+- Transfer resume support
+- Persistent DB for user storage
+- Qt GUI client
+- S3 / cloud backend
+- Per-file AES encryption
 
 ## Author
-
-Anirban Sarangi — Capstone Project: Network & System Programming
-
----
-
-## Tech Stack
-
-C++ • Linux • OpenSSL • Socket Programming
+Kalia Sahu — Final year capstone on Secure Systems & Network Programming
